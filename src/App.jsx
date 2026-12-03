@@ -10,6 +10,7 @@ import Analytics from './pages/Analytics'
 import AdminPage from './pages/AdminPage'
 import BrandDatabase from './pages/BrandDatabase'
 import StoreRequest from './pages/StoreRequest'
+import VendorList from './pages/VendorList'
 import { Loader2, LayoutDashboard, CalendarClock, PlusCircle, BarChart2, Store, BookMarked } from 'lucide-react'
 import { useState, useEffect } from 'react'
 
@@ -77,6 +78,7 @@ function AppRoutes() {
           <Route path="/new"       element={<NewRequest />} />
           <Route path="/today"     element={<PromoCalendar />} />
           <Route path="/brands"    element={<BrandDatabase />} />
+          <Route path="/vendors"   element={<VendorList />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/admin"     element={<AdminPage />} />
           <Route path="/store-request" element={<StoreRequest />} />
