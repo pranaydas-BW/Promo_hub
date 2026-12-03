@@ -493,6 +493,9 @@ export default function Board() {
           )}
         </div>
       )}
+      <div className="mt-10 pt-4 border-t border-border text-right">
+        <Link to="/vendors" className="text-xs font-body text-muted hover:text-accent hover:underline">Brand → Vendor list · view &amp; upload</Link>
+      </div>
     </div>
   )
 }
@@ -1106,9 +1109,6 @@ function EditPanel({ row: r, onPatch, isAdmin, userEmail }) {
           )}
         </div>
       )}
-      <div className="mt-10 pt-4 border-t border-border text-right">
-        <Link to="/vendors" className="text-xs font-body text-muted hover:text-accent hover:underline">Brand → Vendor list · view &amp; upload</Link>
-      </div>
     </div>
   )
 }
