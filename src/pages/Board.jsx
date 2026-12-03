@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import {
@@ -13,7 +13,7 @@ import { useSettings } from '../lib/SettingsContext'
 import { StatusPanel } from '../components/StatusPanel'
 import { mechanicLabel } from '../components/PromoMechanic'
 import { SkuReUpload } from '../components/SkuReUpload'
-import { vendorBrandKeys, rowHasBrandKey } from '../lib/vendorMatch'
+import { vendorBrandKeys, rowHasBrandKey, vendorMapFrom, vendorsForBrands } from '../lib/vendorMatch'
 
 // "Promo Closure" is not a status: this pill shows every closure request (offer type Promo Closure), whatever its status
 const CLOSURE_PILL = 'Promo Closure'
@@ -209,6 +209,7 @@ export default function Board() {
     return () => { off = true }
   }, [])
   const vendorKeys = vendorBrandKeys(vendorList, search)
+  const vendorMap = useMemo(() => vendorMapFrom(vendorList), [vendorList])
 
   // skipStatus=true: match every filter except the status pill (the pill numbers are counted that way)
   const matchesFilters = (r, skipStatus) => {
@@ -444,6 +445,7 @@ export default function Board() {
                     isAdmin={isAdmin}
                     allRows={rows}
                     userEmail={user?.email}
+                    vendorMap={vendorMap}
                     onClone={cloneAsOnline} />
                 ))}
               </div>
@@ -483,6 +485,7 @@ export default function Board() {
                           isAdmin={isAdmin}
                           allRows={rows}
                           userEmail={user?.email}
+                          vendorMap={vendorMap}
                           onClone={cloneAsOnline} />
                       ))}
                     </div>
@@ -500,7 +503,8 @@ export default function Board() {
   )
 }
 
-function PromoRow({ row: r, expanded, onToggle, onPatch, updating, isAdmin, allRows, userEmail, onClone }) {
+function PromoRow({ row: r, expanded, onToggle, onPatch, updating, isAdmin, allRows, userEmail, onClone, vendorMap }) {
+  const vendor = vendorsForBrands(vendorMap, r.brand_names)
   const ranges = Array.isArray(r.date_ranges) ? r.date_ranges : []
   const first = ranges[0] || {}
 
@@ -566,6 +570,11 @@ function PromoRow({ row: r, expanded, onToggle, onPatch, updating, isAdmin, allR
             )}
 
             <p className="font-display font-semibold text-sm text-ink truncate">{r.brand_names}</p>
+            {vendor && (
+              <span title={`Vendor: ${vendor}`} className="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded-full border shrink-0 max-w-[160px] truncate bg-amber-50 text-amber-800 border-amber-200">
+                {vendor}
+              </span>
+            )}
           </div>
           <p className="text-[11px] text-muted truncate">{r.category}</p>
         </div>
