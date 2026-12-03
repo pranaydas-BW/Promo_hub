@@ -73,3 +73,19 @@ export function rowHasBrandKey(brandNames, keys) {
   if (!keys || !keys.size) return false
   return String(brandNames || '').split(',').some(b => keys.has(brandKey(b)))
 }
+
+// brand_key -> vendor, for showing a vendor pill next to a promo's brand
+export function vendorMapFrom(list) {
+  return new Map((list || []).map(v => [v.brand_key, v.vendor]))
+}
+
+// brand_names (one or several brands, comma separated) -> the vendor name(s) found, joined with " / " ('' if none)
+export function vendorsForBrands(map, brandNames) {
+  if (!map || !map.size) return ''
+  const found = []
+  for (const b of String(brandNames || '').split(',')) {
+    const v = map.get(brandKey(b))
+    if (v && !found.includes(v)) found.push(v)
+  }
+  return found.join(' / ')
+}
