@@ -13,6 +13,7 @@ import { useSettings } from '../lib/SettingsContext'
 import { StatusPanel } from '../components/StatusPanel'
 import { mechanicLabel } from '../components/PromoMechanic'
 import { SkuReUpload } from '../components/SkuReUpload'
+import { vendorBrandKeys, rowHasBrandKey } from '../lib/vendorMatch'
 
 // "Promo Closure" is not a status: this pill shows every closure request (offer type Promo Closure), whatever its status
 const CLOSURE_PILL = 'Promo Closure'
@@ -61,6 +62,7 @@ export default function Board() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [vendorList, setVendorList] = useState([]) // static Brand -> Vendor list, used only so search can find a vendor's brands
   const [fStatus, setFStatus] = useState('All')
   const [fCategory, setFCategory] = useState('All')
   const [fCurrent, setFCurrent] = useState('All')
@@ -192,6 +194,22 @@ export default function Board() {
     if (newRow) setRows(prev => [newRow, ...prev])
   }
 
+  useEffect(() => {
+    let off = false
+    ;(async () => {
+      const all = []
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from('brand_vendors').select('brand_key,vendor').range(from, from + 999)
+        if (error) return // list missing or unreadable: search simply works as before
+        all.push(...(data || []))
+        if (!data || data.length < 1000) break
+      }
+      if (!off) setVendorList(all)
+    })()
+    return () => { off = true }
+  }, [])
+  const vendorKeys = vendorBrandKeys(vendorList, search)
+
   // skipStatus=true: match every filter except the status pill (the pill numbers are counted that way)
   const matchesFilters = (r, skipStatus) => {
     const q = search.toLowerCase()
@@ -200,7 +218,8 @@ export default function Board() {
       (r.poc_name || '').toLowerCase().includes(q) ||
       (r.promo_request_id || '').toLowerCase().includes(q) ||
       (r.promotion_name || '').toLowerCase().includes(q) ||
-      (r.promo_details || '').toLowerCase().includes(q)
+      (r.promo_details || '').toLowerCase().includes(q) ||
+      rowHasBrandKey(r.brand_names, vendorKeys)
     return matchQ &&
       (skipStatus || fStatus === 'All' || (fStatus === CLOSURE_PILL ? isClosureRow(r) : r.status === fStatus)) &&
       (fCategory === 'All' || r.category === fCategory) &&
@@ -330,7 +349,7 @@ export default function Board() {
         <div className="relative flex-1">
           <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input className="w-full bg-white border border-border rounded-lg pl-8 pr-3 py-2 text-sm font-body placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent"
-            placeholder="Search brand, POC, promo ID…"
+            placeholder="Search brand, vendor, POC, promo ID…"
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         <select className="bg-white border border-border rounded-lg px-3 py-2 text-sm font-body focus:outline-none focus:ring-2 focus:ring-accent/20 sm:w-52"
@@ -1087,6 +1106,9 @@ function EditPanel({ row: r, onPatch, isAdmin, userEmail }) {
           )}
         </div>
       )}
+      <div className="mt-10 pt-4 border-t border-border text-right">
+        <Link to="/vendors" className="text-xs font-body text-muted hover:text-accent hover:underline">Brand → Vendor list · view &amp; upload</Link>
+      </div>
     </div>
   )
 }
