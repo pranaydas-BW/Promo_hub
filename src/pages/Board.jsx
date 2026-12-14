@@ -56,6 +56,18 @@ function groupByStartDate(rows) {
     .map(([date, items]) => ({ date, items }))
 }
 
+// Promo creation time for the CSV, always in Indian time, e.g. "14 Dec 2026 18:41"
+function fmtCreatedIST(ts) {
+  if (!ts) return ''
+  const d = new Date(ts)
+  if (isNaN(d)) return ''
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(d).map(x => [x.type, x.value]))
+  return `${p.day} ${p.month} ${p.year} ${p.hour}:${p.minute}`
+}
+
 export default function Board() {
   const { isAdmin, user } = useAuth()
   const { hideCampaigns } = useSettings()
@@ -272,6 +284,7 @@ export default function Board() {
                 return ranges.map(dr => ({
                   promo_request_id: r.promo_request_id || '',
                   date_of_entry: r.date_of_entry || '',
+                  promo_created_at: fmtCreatedIST(r.created_at),
                   brand_names: r.brand_names || '',
                   category: r.category || '',
                   store: r.store || '',
