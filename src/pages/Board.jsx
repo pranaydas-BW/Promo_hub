@@ -56,7 +56,7 @@ function groupByStartDate(rows) {
     .map(([date, items]) => ({ date, items }))
 }
 
-// Sale campaigns that are live today (Indian date). The pill label drops a trailing month/year,
+// Sale campaigns that are live today (Indian date). The label drops a trailing month/year,
 // so "EOSS Dec 2026" shows as "EOSS".
 function campaignShortName(name) {
   return String(name || '').replace(/\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{4}$/i, '').replace(/\s+\d{4}$/, '').trim() || String(name || '')
@@ -67,13 +67,6 @@ function liveCampaignsToday(campaigns) {
     .filter(c => c.start_date && c.end_date && c.start_date <= today && today <= c.end_date)
     .map(c => ({ id: c.id, label: campaignShortName(c.name), name: c.name, start: c.start_date, end: c.end_date }))
 }
-// Campaigns (from the live list) that a promo's date ranges overlap
-function campaignsForRow(r, live) {
-  if (!live || !live.length) return []
-  const ranges = Array.isArray(r.date_ranges) ? r.date_ranges : []
-  return live.filter(c => ranges.some(dr => dr && (dr.from || '') <= c.end && (dr.till || '9999-12-31') >= c.start))
-}
-
 // Promo creation time for the CSV, always in Indian time, e.g. "14 Dec 2026 18:41"
 function fmtCreatedIST(ts) {
   if (!ts) return ''
@@ -539,7 +532,16 @@ export default function Board() {
 
 function PromoRow({ row: r, expanded, onToggle, onPatch, updating, isAdmin, allRows, userEmail, onClone, vendorMap, liveCampaigns }) {
   const vendor = vendorsForBrands(vendorMap, r.brand_names)
-  const campaignTags = campaignsForRow(r, liveCampaigns)
+  // Campaign tag: anyone can add or remove a campaign that is live today (saved in campaign_id)
+  const toggleCampaign = async (e, c) => {
+    e.stopPropagation()
+    const has = r.campaign_id === c.id
+    if (!has && r.campaign_id && !window.confirm(`This promo is already in another campaign. Replace it with ${c.name}?`)) return
+    const next = has ? null : c.id
+    const { data, error } = await supabase.from('promo_requests').update({ campaign_id: next }).eq('id', r.id).select('id')
+    if (error || !data || !data.length) { alert('Could not update the campaign' + (error ? ': ' + error.message : '. You may not have permission.')); return }
+    onPatch(r.id, { campaign_id: next })
+  }
   const ranges = Array.isArray(r.date_ranges) ? r.date_ranges : []
   const first = ranges[0] || {}
 
@@ -605,10 +607,15 @@ function PromoRow({ row: r, expanded, onToggle, onPatch, updating, isAdmin, allR
             )}
 
             <p className="font-display font-semibold text-sm text-ink truncate">{r.brand_names}</p>
-            {campaignTags.map(c => (
-              <span key={c.id} title={`${c.name} · ${c.start} to ${c.end}`}
-                className="inline-flex items-center text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full border shrink-0 bg-fuchsia-100 text-fuchsia-700 border-fuchsia-300">
-                {c.label}
+            {!isClosure && (liveCampaigns || []).map(c => r.campaign_id === c.id ? (
+              <span role="button" tabIndex={0} key={c.id} onClick={e => toggleCampaign(e, c)} title={`${c.name} · ${c.start} to ${c.end} — click to remove`}
+                className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full border shrink-0 bg-fuchsia-100 text-fuchsia-700 border-fuchsia-300 hover:bg-fuchsia-200">
+                {c.label} <X size={8} />
+              </span>
+            ) : (
+              <span role="button" tabIndex={0} key={c.id} onClick={e => toggleCampaign(e, c)} title={`Add to ${c.name} (${c.start} to ${c.end})`}
+                className="inline-flex items-center text-[10px] font-mono px-1.5 py-0.5 rounded-full border border-dashed shrink-0 text-muted border-border hover:text-fuchsia-700 hover:border-fuchsia-300 hover:bg-fuchsia-50">
+                + {c.label}
               </span>
             ))}
             {vendor && (
