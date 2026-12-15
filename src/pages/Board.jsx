@@ -56,6 +56,24 @@ function groupByStartDate(rows) {
     .map(([date, items]) => ({ date, items }))
 }
 
+// Sale campaigns that are live today (Indian date). The pill label drops a trailing month/year,
+// so "EOSS Dec 2026" shows as "EOSS".
+function campaignShortName(name) {
+  return String(name || '').replace(/\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{4}$/i, '').replace(/\s+\d{4}$/, '').trim() || String(name || '')
+}
+function liveCampaignsToday(campaigns) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())   // YYYY-MM-DD
+  return (campaigns || [])
+    .filter(c => c.start_date && c.end_date && c.start_date <= today && today <= c.end_date)
+    .map(c => ({ id: c.id, label: campaignShortName(c.name), name: c.name, start: c.start_date, end: c.end_date }))
+}
+// Campaigns (from the live list) that a promo's date ranges overlap
+function campaignsForRow(r, live) {
+  if (!live || !live.length) return []
+  const ranges = Array.isArray(r.date_ranges) ? r.date_ranges : []
+  return live.filter(c => ranges.some(dr => dr && (dr.from || '') <= c.end && (dr.till || '9999-12-31') >= c.start))
+}
+
 // Promo creation time for the CSV, always in Indian time, e.g. "14 Dec 2026 18:41"
 function fmtCreatedIST(ts) {
   if (!ts) return ''
@@ -222,6 +240,7 @@ export default function Board() {
   }, [])
   const vendorKeys = vendorBrandKeys(vendorList, search)
   const vendorMap = useMemo(() => vendorMapFrom(vendorList), [vendorList])
+  const liveCampaigns = useMemo(() => hideCampaigns ? [] : liveCampaignsToday(campaigns), [campaigns, hideCampaigns])
 
   // skipStatus=true: match every filter except the status pill (the pill numbers are counted that way)
   const matchesFilters = (r, skipStatus) => {
@@ -459,6 +478,7 @@ export default function Board() {
                     allRows={rows}
                     userEmail={user?.email}
                     vendorMap={vendorMap}
+                    liveCampaigns={liveCampaigns}
                     onClone={cloneAsOnline} />
                 ))}
               </div>
@@ -499,6 +519,7 @@ export default function Board() {
                           allRows={rows}
                           userEmail={user?.email}
                           vendorMap={vendorMap}
+                          liveCampaigns={liveCampaigns}
                           onClone={cloneAsOnline} />
                       ))}
                     </div>
@@ -516,8 +537,9 @@ export default function Board() {
   )
 }
 
-function PromoRow({ row: r, expanded, onToggle, onPatch, updating, isAdmin, allRows, userEmail, onClone, vendorMap }) {
+function PromoRow({ row: r, expanded, onToggle, onPatch, updating, isAdmin, allRows, userEmail, onClone, vendorMap, liveCampaigns }) {
   const vendor = vendorsForBrands(vendorMap, r.brand_names)
+  const campaignTags = campaignsForRow(r, liveCampaigns)
   const ranges = Array.isArray(r.date_ranges) ? r.date_ranges : []
   const first = ranges[0] || {}
 
@@ -583,6 +605,12 @@ function PromoRow({ row: r, expanded, onToggle, onPatch, updating, isAdmin, allR
             )}
 
             <p className="font-display font-semibold text-sm text-ink truncate">{r.brand_names}</p>
+            {campaignTags.map(c => (
+              <span key={c.id} title={`${c.name} · ${c.start} to ${c.end}`}
+                className="inline-flex items-center text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full border shrink-0 bg-fuchsia-100 text-fuchsia-700 border-fuchsia-300">
+                {c.label}
+              </span>
+            ))}
             {vendor && (
               <span title={`Vendor: ${vendor}`} className="inline-block text-[10px] font-mono px-1.5 py-0.5 rounded-full border shrink-0 max-w-[160px] truncate bg-amber-50 text-amber-800 border-amber-200">
                 {vendor}
