@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import {
   FUNDED_BY_OPTIONS, ASSORTMENT_TYPES, todayISO,
@@ -687,8 +688,8 @@ export default function NewRequest() {
         </div>
       </div>
 
-      {bwWarn && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+      {bwWarn && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
             <p className="font-display font-bold text-lg text-ink">⚠️ You are entering a Broadway discount</p>
             <p className="text-sm text-ink">
@@ -712,7 +713,8 @@ export default function NewRequest() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
         <Section title="Brand & Identity">
