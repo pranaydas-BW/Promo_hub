@@ -376,6 +376,9 @@ export default function NewRequest() {
   const [pocError, setPocError] = useState('')
   // Broadway-funding warning: whoever enters a Broadway % must confirm it is deliberate
   const formRef = useRef(null)
+  // What needs confirming: Funded By = Broadway (100%), or Both with a Broadway % above 0. '' = nothing to confirm.
+  const bwKey = () => form.funded_by === 'Broadway' ? 'BROADWAY-ONLY'
+    : (form.funded_by === 'Both' && (parseFloat(form.broadway_pct_split) || 0) > 0 ? String(form.broadway_pct_split) : '')
   const [bwWarn, setBwWarn] = useState(null)          // null | 'blur' | 'submit'
   const [bwAckValue, setBwAckValue] = useState('')    // the Broadway % value that was confirmed
   const [wantReversal, setWantReversal] = useState(false)
@@ -428,7 +431,7 @@ export default function NewRequest() {
     e.preventDefault()
     if (!isValidPOCEmail(form.poc_name)) { setPocError(`Must be a valid ${ALLOWED_DOMAINS_TEXT} email`); return }
     if (splitError) return
-    if ((parseFloat(form.broadway_pct_split) || 0) > 0 && bwAckValue !== String(form.broadway_pct_split)) { setBwWarn('submit'); return }
+    if (bwKey() && bwAckValue !== bwKey()) { setBwWarn('submit'); return }
     setLoading(true); setError(null)
     const validRanges = form.date_ranges.filter(r => r.from && (r.till || (isRSP && !wantReversal)))
     const normalizedRanges = validRanges.map(r => ({ ...r, till: r.till || r.from }))
@@ -692,21 +695,28 @@ export default function NewRequest() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 px-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
             <p className="font-display font-bold text-lg text-ink">⚠️ You are entering a Broadway discount</p>
-            <p className="text-sm text-ink">
-              You have set <b>Broadway % = {form.broadway_pct_split}%</b>
-              {form.brand_pct_split ? <> and <b>Brand % = {form.brand_pct_split}%</b></> : null}.
-              This means <b>Broadway will fund {form.broadway_pct_split}% of this discount</b>, and it will hit Broadway's margin.
-            </p>
+            {form.funded_by === 'Broadway' ? (
+              <p className="text-sm text-ink">
+                You have set <b>Funded By = Broadway</b>.
+                This means <b>Broadway will fund 100% of this discount</b>, and it will hit Broadway's margin.
+              </p>
+            ) : (
+              <p className="text-sm text-ink">
+                You have set <b>Broadway % = {form.broadway_pct_split}%</b>
+                {form.brand_pct_split ? <> and <b>Brand % = {form.brand_pct_split}%</b></> : null}.
+                This means <b>Broadway will fund {form.broadway_pct_split}% of this discount</b>, and it will hit Broadway's margin.
+              </p>
+            )}
             <p className="text-sm text-muted">Please confirm this is intentional and that you have the required approval.</p>
             <div className="flex gap-2 justify-end">
               <button type="button" className="px-4 py-2 text-sm border border-border rounded-lg hover:bg-paper"
-                onClick={() => { set('broadway_pct_split', ''); setBwWarn(null) }}>
+                onClick={() => { if (form.funded_by === 'Broadway') set('funded_by', ''); else set('broadway_pct_split', ''); setBwWarn(null) }}>
                 No, change it
               </button>
               <button type="button" className="px-4 py-2 text-sm bg-accent text-white rounded-lg hover:bg-orange-700 font-medium"
                 onClick={() => {
                   const fromSubmit = bwWarn === 'submit'
-                  setBwAckValue(String(form.broadway_pct_split)); setBwWarn(null)
+                  setBwAckValue(bwKey()); setBwWarn(null)
                   if (fromSubmit) setTimeout(() => formRef.current && formRef.current.requestSubmit(), 0)
                 }}>
                 Yes, I'm entering this on purpose
@@ -768,7 +778,7 @@ export default function NewRequest() {
             </Field>
             <Field label="Funded By" required>
               <select className="input-field" required value={form.funded_by}
-                onChange={e => { set('funded_by', e.target.value); set('broadway_pct_split', ''); set('brand_pct_split', '') }}>
+                onChange={e => { set('funded_by', e.target.value); set('broadway_pct_split', ''); set('brand_pct_split', ''); if (e.target.value === 'Broadway' && bwAckValue !== 'BROADWAY-ONLY') setBwWarn('blur') }}>
                 <option value="">Select…</option>
                 {FUNDED_BY_OPTIONS.map(o => <option key={o}>{o}</option>)}
               </select>
@@ -782,7 +792,7 @@ export default function NewRequest() {
                 <Field label="Broadway %" required>
                   <input className="input-field" required type="number" min="0" max="100" placeholder="e.g. 50"
                     value={form.broadway_pct_split} onChange={e => set('broadway_pct_split', e.target.value)}
-                    onBlur={() => { if ((parseFloat(form.broadway_pct_split) || 0) > 0 && bwAckValue !== String(form.broadway_pct_split)) setBwWarn('blur') }} />
+                    onBlur={() => { if (bwKey() && bwAckValue !== bwKey()) setBwWarn('blur') }} />
                 </Field>
                 <Field label="Brand %" required>
                   <input className="input-field" required type="number" min="0" max="100" placeholder="e.g. 50"
