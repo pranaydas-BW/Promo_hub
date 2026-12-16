@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import {
@@ -373,6 +373,10 @@ export default function NewRequest() {
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState(null)
   const [pocError, setPocError] = useState('')
+  // Broadway-funding warning: whoever enters a Broadway % must confirm it is deliberate
+  const formRef = useRef(null)
+  const [bwWarn, setBwWarn] = useState(null)          // null | 'blur' | 'submit'
+  const [bwAckValue, setBwAckValue] = useState('')    // the Broadway % value that was confirmed
   const [wantReversal, setWantReversal] = useState(false)
   const [brandGroups, setBrandGroups] = useState([]) // [{brand, rows, included}]
   const [isMultiBrand, setIsMultiBrand] = useState(false)
@@ -423,6 +427,7 @@ export default function NewRequest() {
     e.preventDefault()
     if (!isValidPOCEmail(form.poc_name)) { setPocError(`Must be a valid ${ALLOWED_DOMAINS_TEXT} email`); return }
     if (splitError) return
+    if ((parseFloat(form.broadway_pct_split) || 0) > 0 && bwAckValue !== String(form.broadway_pct_split)) { setBwWarn('submit'); return }
     setLoading(true); setError(null)
     const validRanges = form.date_ranges.filter(r => r.from && (r.till || (isRSP && !wantReversal)))
     const normalizedRanges = validRanges.map(r => ({ ...r, till: r.till || r.from }))
@@ -682,7 +687,34 @@ export default function NewRequest() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      {bwWarn && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <p className="font-display font-bold text-lg text-ink">⚠️ You are entering a Broadway discount</p>
+            <p className="text-sm text-ink">
+              You have set <b>Broadway % = {form.broadway_pct_split}%</b>
+              {form.brand_pct_split ? <> and <b>Brand % = {form.brand_pct_split}%</b></> : null}.
+              This means <b>Broadway will fund {form.broadway_pct_split}% of this discount</b>, and it will hit Broadway's margin.
+            </p>
+            <p className="text-sm text-muted">Please confirm this is intentional and that you have the required approval.</p>
+            <div className="flex gap-2 justify-end">
+              <button type="button" className="px-4 py-2 text-sm border border-border rounded-lg hover:bg-paper"
+                onClick={() => { set('broadway_pct_split', ''); setBwWarn(null) }}>
+                No, change it
+              </button>
+              <button type="button" className="px-4 py-2 text-sm bg-accent text-white rounded-lg hover:bg-orange-700 font-medium"
+                onClick={() => {
+                  const fromSubmit = bwWarn === 'submit'
+                  setBwAckValue(String(form.broadway_pct_split)); setBwWarn(null)
+                  if (fromSubmit) setTimeout(() => formRef.current && formRef.current.requestSubmit(), 0)
+                }}>
+                Yes, I'm entering this on purpose
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
         <Section title="Brand & Identity">
           <Field label="Category" required>
             <select className="input-field" required value={form.category}
@@ -747,7 +779,8 @@ export default function NewRequest() {
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Broadway %" required>
                   <input className="input-field" required type="number" min="0" max="100" placeholder="e.g. 50"
-                    value={form.broadway_pct_split} onChange={e => set('broadway_pct_split', e.target.value)} />
+                    value={form.broadway_pct_split} onChange={e => set('broadway_pct_split', e.target.value)}
+                    onBlur={() => { if ((parseFloat(form.broadway_pct_split) || 0) > 0 && bwAckValue !== String(form.broadway_pct_split)) setBwWarn('blur') }} />
                 </Field>
                 <Field label="Brand %" required>
                   <input className="input-field" required type="number" min="0" max="100" placeholder="e.g. 50"
