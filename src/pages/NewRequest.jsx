@@ -778,7 +778,7 @@ export default function NewRequest() {
             </Field>
             <Field label="Funded By" required>
               <select className="input-field" required value={form.funded_by}
-                onChange={e => { set('funded_by', e.target.value); set('broadway_pct_split', ''); set('brand_pct_split', ''); if (e.target.value === 'Broadway' && bwAckValue !== 'BROADWAY-ONLY') setBwWarn('blur') }}>
+                onChange={e => { set('funded_by', e.target.value); set('broadway_pct_split', ''); set('brand_pct_split', ''); setBwAckValue(''); if (e.target.value === 'Broadway') setBwWarn('blur') }}>
                 <option value="">Select…</option>
                 {FUNDED_BY_OPTIONS.map(o => <option key={o}>{o}</option>)}
               </select>
@@ -791,7 +791,7 @@ export default function NewRequest() {
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Broadway %" required>
                   <input className="input-field" required type="number" min="0" max="100" placeholder="e.g. 50"
-                    value={form.broadway_pct_split} onChange={e => set('broadway_pct_split', e.target.value)}
+                    value={form.broadway_pct_split} onChange={e => { set('broadway_pct_split', e.target.value); setBwAckValue('') }}
                     onBlur={() => { if (bwKey() && bwAckValue !== bwKey()) setBwWarn('blur') }} />
                 </Field>
                 <Field label="Brand %" required>

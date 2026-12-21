@@ -5,8 +5,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        entryFileNames: `assets/[name]-[hash]-v137.js`,
-        chunkFileNames: `assets/[name]-[hash]-v137.js`,
+        entryFileNames: `assets/[name]-[hash]-v138.js`,
+        chunkFileNames: `assets/[name]-[hash]-v138.js`,
       }
     }
   }
