@@ -102,7 +102,7 @@ export default function Board() {
   const COLS = 'id,promo_request_id,brand_names,category,store,poc_name,funded_by,offer_type,' +
     'promotion_name,promo_details,promo_mechanic,mechanic_params,assortment_type,date_ranges,status,current_status,' +
     'shopify_promo_status,ginesys_promo_id,shopify_discount_id,app_promo_id,' +
-    'campaign_id,broadway_pct_split,brand_pct_split,broadway_discount_pct,' +
+    'campaign_id,broadway_pct_split,brand_pct_split,broadway_amt_split,brand_amt_split,broadway_discount_pct,' +
     'brand_discount_pct,broadway_discount_both,brand_discount_both,discount_on,' +
     'sku_file_link,sku_file_name,rsp_file_link,rsp_file_name,' +
     'reversal_rsp_file_link,reversal_rsp_file_name,' +
@@ -201,6 +201,8 @@ export default function Board() {
       campaign_id: r.campaign_id,
       broadway_pct_split: r.broadway_pct_split,
       brand_pct_split: r.brand_pct_split,
+      broadway_amt_split: r.broadway_amt_split || null,
+      brand_amt_split: r.brand_amt_split || null,
       discount_on: r.discount_on,
       sku_file_link: r.sku_file_link,
       sku_file_name: r.sku_file_name,
@@ -309,6 +311,8 @@ export default function Board() {
                   assortment_type: r.assortment_type || '',
                   broadway_discount_pct: r.broadway_discount_pct || r.broadway_discount_both || r.broadway_pct_split || '',
                   brand_discount_pct: r.brand_discount_pct || r.brand_discount_both || r.brand_pct_split || '',
+                  broadway_amount_rs: r.broadway_amt_split || '',
+                  brand_amount_rs: r.brand_amt_split || '',
                   valid_from: dr.from || '',
                   valid_till: dr.till || '',
                   status: r.status || '',
@@ -721,6 +725,8 @@ function PromoRow({ row: r, expanded, onToggle, onPatch, updating, isAdmin, allR
               ['Store', r.store],
               ['Broadway Discount %', r.broadway_discount_pct || r.broadway_discount_both],
               ['Brand Discount %', r.brand_discount_pct || r.brand_discount_both],
+              ['Broadway funds (₹)', r.broadway_amt_split ? `₹${r.broadway_amt_split}` : null],
+              ['Brand funds (₹)', r.brand_amt_split ? `₹${r.brand_amt_split}` : null],
               ['Discount On', r.discount_on || (r.offer_type === 'Promotion' ? 'Not set' : null)],
               ['POC', r.poc_name],
             ].filter(([, v]) => v).map(([l, v]) => (

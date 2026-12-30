@@ -37,6 +37,8 @@ const BLANK_FORM = {
   funded_by: '',
   broadway_pct_split: '',
   brand_pct_split: '',
+  broadway_amt_split: '',
+  brand_amt_split: '',
   offer_type: '',
   promo_details: '',
   promotion_name: '',
@@ -376,6 +378,22 @@ export default function NewRequest() {
   const [pocError, setPocError] = useState('')
   // Broadway-funding warning: whoever enters a Broadway % must confirm it is deliberate
   const formRef = useRef(null)
+  // Funding split can be entered as percentages or as rupee amounts (Both only).
+  // In amount mode the percentages are worked out from the two amounts, so everything downstream keeps working.
+  const [splitMode, setSplitMode] = useState('pct')   // 'pct' | 'amt'
+  const setAmt = (which, val) => setForm(f => {
+    const bwA = which === 'bw' ? val : f.broadway_amt_split
+    const brA = which === 'br' ? val : f.brand_amt_split
+    const b = parseFloat(bwA) || 0, r = parseFloat(brA) || 0, t = b + r
+    const both = bwA !== '' && brA !== '' && t > 0
+    const bp = both ? +(b / t * 100).toFixed(2) : ''
+    return { ...f, broadway_amt_split: bwA, brand_amt_split: brA,
+      broadway_pct_split: both ? String(bp) : '', brand_pct_split: both ? String(+(100 - bp).toFixed(2)) : '' }
+  })
+  const changeSplitMode = (m) => {
+    setSplitMode(m); setBwAckValue('')
+    setForm(f => ({ ...f, broadway_pct_split: '', brand_pct_split: '', broadway_amt_split: '', brand_amt_split: '' }))
+  }
   // What needs confirming: Funded By = Broadway (100%), or Both with a Broadway % above 0. '' = nothing to confirm.
   const bwKey = () => form.funded_by === 'Broadway' ? 'BROADWAY-ONLY'
     : (form.funded_by === 'Both' && (parseFloat(form.broadway_pct_split) || 0) > 0 ? String(form.broadway_pct_split) : '')
@@ -482,6 +500,13 @@ export default function NewRequest() {
       date_ranges: normalizedRanges,
       date_of_entry: todayISO(),
       ...promoFields,
+      // Amounts are only kept when Funded By = Both and amount mode was used
+      broadway_amt_split: form.funded_by === 'Both' && splitMode === 'amt' && form.broadway_amt_split !== '' ? String(form.broadway_amt_split) : null,
+      brand_amt_split:    form.funded_by === 'Both' && splitMode === 'amt' && form.brand_amt_split !== '' ? String(form.brand_amt_split) : null,
+    }
+    // All SKUs: never carry a SKU file over (e.g. from the promo being replicated)
+    if (isPromo && form.assortment_type !== 'Selected SKUs') {
+      basePayload.sku_file_link = ''; basePayload.sku_file_name = ''; basePayload.sku_file_data = ''
     }
     // Retired fields: never send them (works whether or not those columns still exist, and
     // stops values carried over from a replicated promo being written back)
@@ -632,6 +657,7 @@ export default function NewRequest() {
       onBack={() => setStep('entry-type')}
       onFound={(prefilled, fromId, foundOfferType) => {
         setForm(prefilled)
+        setSplitMode(prefilled.funded_by === 'Both' && prefilled.broadway_amt_split ? 'amt' : 'pct')
         setSourceId(fromId)
         setOfferType(foundOfferType)
         setStep('form')
@@ -657,7 +683,7 @@ export default function NewRequest() {
   const isPromo = offerType === 'Promotion'
 
   const splitTotal = (parseFloat(form.broadway_pct_split) || 0) + (parseFloat(form.brand_pct_split) || 0)
-  const splitError = isBoth && form.broadway_pct_split && form.brand_pct_split && splitTotal !== 100
+  const splitError = isBoth && form.broadway_pct_split && form.brand_pct_split && Math.abs(splitTotal - 100) > 0.01
     ? `Total must equal 100% (currently ${splitTotal}%)`
     : ''
 
@@ -702,15 +728,19 @@ export default function NewRequest() {
               </p>
             ) : (
               <p className="text-sm text-ink">
-                You have set <b>Broadway % = {form.broadway_pct_split}%</b>
-                {form.brand_pct_split ? <> and <b>Brand % = {form.brand_pct_split}%</b></> : null}.
-                This means <b>Broadway will fund {form.broadway_pct_split}% of this discount</b>, and it will hit Broadway's margin.
+                {splitMode === 'amt' ? (
+                  <>You have set <b>Broadway = ₹{form.broadway_amt_split}</b> and <b>Brand = ₹{form.brand_amt_split}</b> ({form.broadway_pct_split}% / {form.brand_pct_split}%).</>
+                ) : (
+                  <>You have set <b>Broadway % = {form.broadway_pct_split}%</b>
+                  {form.brand_pct_split ? <> and <b>Brand % = {form.brand_pct_split}%</b></> : null}.</>
+                )}
+                {' '}This means <b>Broadway will fund {form.broadway_pct_split}% of this discount</b>, and it will hit Broadway's margin.
               </p>
             )}
             <p className="text-sm text-muted">Please confirm this is intentional and that you have the required approval.</p>
             <div className="flex gap-2 justify-end">
               <button type="button" className="px-4 py-2 text-sm border border-border rounded-lg hover:bg-paper"
-                onClick={() => { if (form.funded_by === 'Broadway') set('funded_by', ''); else set('broadway_pct_split', ''); setBwWarn(null) }}>
+                onClick={() => { if (form.funded_by === 'Broadway') set('funded_by', ''); else if (splitMode === 'amt') setAmt('bw', ''); else set('broadway_pct_split', ''); setBwWarn(null) }}>
                 No, change it
               </button>
               <button type="button" className="px-4 py-2 text-sm bg-accent text-white rounded-lg hover:bg-orange-700 font-medium"
@@ -778,7 +808,7 @@ export default function NewRequest() {
             </Field>
             <Field label="Funded By" required>
               <select className="input-field" required value={form.funded_by}
-                onChange={e => { set('funded_by', e.target.value); set('broadway_pct_split', ''); set('brand_pct_split', ''); setBwAckValue(''); if (e.target.value === 'Broadway') setBwWarn('blur') }}>
+                onChange={e => { set('funded_by', e.target.value); set('broadway_pct_split', ''); set('brand_pct_split', ''); set('broadway_amt_split', ''); set('brand_amt_split', ''); setBwAckValue(''); if (e.target.value === 'Broadway') setBwWarn('blur') }}>
                 <option value="">Select…</option>
                 {FUNDED_BY_OPTIONS.map(o => <option key={o}>{o}</option>)}
               </select>
@@ -787,21 +817,51 @@ export default function NewRequest() {
 
           {isBoth && (
             <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-3">
-              <p className="text-xs font-display font-semibold text-warning">Funding Split — must total 100%</p>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Broadway %" required>
-                  <input className="input-field" required type="number" min="0" max="100" placeholder="e.g. 50"
-                    value={form.broadway_pct_split} onChange={e => { set('broadway_pct_split', e.target.value); setBwAckValue('') }}
-                    onBlur={() => { if (bwKey() && bwAckValue !== bwKey()) setBwWarn('blur') }} />
-                </Field>
-                <Field label="Brand %" required>
-                  <input className="input-field" required type="number" min="0" max="100" placeholder="e.g. 50"
-                    value={form.brand_pct_split} onChange={e => set('brand_pct_split', e.target.value)} />
-                </Field>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-xs font-display font-semibold text-warning">
+                  {splitMode === 'pct' ? 'Funding Split — must total 100%' : 'Funding Split — enter the amount each side pays'}
+                </p>
+                <div className="inline-flex rounded-lg border border-amber-300 overflow-hidden text-xs font-mono">
+                  {[['pct', 'Percentage %'], ['amt', 'Amount ₹']].map(([m, l]) => (
+                    <button key={m} type="button" onClick={() => splitMode !== m && changeSplitMode(m)}
+                      className={`px-3 py-1 ${splitMode === m ? 'bg-amber-500 text-white' : 'bg-white text-amber-800 hover:bg-amber-100'}`}>{l}</button>
+                  ))}
+                </div>
               </div>
+              {splitMode === 'pct' ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Broadway %" required>
+                    <input className="input-field" required type="number" min="0" max="100" step="any" placeholder="e.g. 50"
+                      value={form.broadway_pct_split} onChange={e => { set('broadway_pct_split', e.target.value); setBwAckValue('') }}
+                      onBlur={() => { if (bwKey() && bwAckValue !== bwKey()) setBwWarn('blur') }} />
+                  </Field>
+                  <Field label="Brand %" required>
+                    <input className="input-field" required type="number" min="0" max="100" step="any" placeholder="e.g. 50"
+                      value={form.brand_pct_split} onChange={e => set('brand_pct_split', e.target.value)} />
+                  </Field>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Broadway ₹ (amount)" required>
+                    <input className="input-field" required type="number" min="0" step="any" placeholder="e.g. 800"
+                      value={form.broadway_amt_split} onChange={e => { setAmt('bw', e.target.value); setBwAckValue('') }}
+                      onBlur={() => { if (bwKey() && bwAckValue !== bwKey()) setBwWarn('blur') }} />
+                  </Field>
+                  <Field label="Brand ₹ (amount)" required>
+                    <input className="input-field" required type="number" min="0" step="any" placeholder="e.g. 200"
+                      value={form.brand_amt_split} onChange={e => { setAmt('br', e.target.value); setBwAckValue('') }} />
+                  </Field>
+                </div>
+              )}
               {splitError && <p className="text-danger text-[11px]">{splitError}</p>}
-              {!splitError && form.broadway_pct_split && form.brand_pct_split && (
+              {!splitError && splitMode === 'pct' && form.broadway_pct_split && form.brand_pct_split && (
                 <p className="text-success text-[11px]">✓ Split adds up to 100%</p>
+              )}
+              {splitMode === 'amt' && form.broadway_pct_split && form.brand_pct_split && (
+                <p className="text-success text-[11px]">
+                  ✓ Total discount ₹{(parseFloat(form.broadway_amt_split) || 0) + (parseFloat(form.brand_amt_split) || 0)} →
+                  Broadway {form.broadway_pct_split}% · Brand {form.brand_pct_split}%
+                </p>
               )}
             </div>
           )}
@@ -907,7 +967,12 @@ export default function NewRequest() {
           </Field>
 
           <Field label="Assortment Type" required>
-            <select className="input-field" required value={form.assortment_type} onChange={e => set('assortment_type', e.target.value)}>
+            <select className="input-field" required value={form.assortment_type} onChange={e => {
+              const v = e.target.value
+              setForm(f => v === 'Selected SKUs' ? { ...f, assortment_type: v }
+                : { ...f, assortment_type: v, sku_file_name: '', sku_file_data: '', sku_file_link: '' })
+              if (v !== 'Selected SKUs') { setIsMultiBrand(false); setBrandGroups([]) }
+            }}>
               <option value="">Select…</option>
               {ASSORTMENT_TYPES.map(a => <option key={a}>{a}</option>)}
             </select>
@@ -960,7 +1025,7 @@ export default function NewRequest() {
                   }
                 }}
                 onClear={() => {
-                  set('sku_file_name', ''); set('sku_file_data', '')
+                  set('sku_file_name', ''); set('sku_file_data', ''); set('sku_file_link', '')
                   setIsMultiBrand(false); setBrandGroups([])
                 }}
               />
